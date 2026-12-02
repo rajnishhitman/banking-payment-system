@@ -3,6 +3,7 @@ package com.example.banking.payment.service;
 import com.example.banking.payment.dto.PaymentDtos.TransferRequest;
 import com.example.banking.payment.entity.Payment;
 import com.example.banking.payment.repository.PaymentRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import java.math.BigDecimal;
@@ -14,11 +15,13 @@ public class TransferService {
     private final AccountServiceClient accountServiceClient;
     private final RestClient notificationClient;
 
-    public TransferService(PaymentRepository payments, RestClient.Builder builder
-        , AccountServiceClient accountServiceClient) {
+    public TransferService(PaymentRepository payments, RestClient.Builder builder,
+        AccountServiceClient accountServiceClient,
+        @Value("${services.notification.base-url:http://localhost:8083}")
+        String notificationServiceUrl) {
         this.payments = payments;
         this.accountServiceClient = accountServiceClient;
-        this.notificationClient = builder.baseUrl("http://localhost:8083").build();
+        this.notificationClient = builder.baseUrl(notificationServiceUrl).build();
     }
 
     public Payment transfer(TransferRequest request) {
