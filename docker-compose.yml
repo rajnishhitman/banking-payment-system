@@ -1,0 +1,142 @@
+services:
+
+  # ---------------- ACCOUNT DATABASE ----------------
+  account-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: account_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - account-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d account_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- PAYMENT DATABASE ----------------
+  payment-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5435:5432"
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d payment_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- NOTIFICATION DATABASE ----------------
+  notification-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5436:5432"
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d notification_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- REDIS ----------------
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- ACCOUNT SERVICE ----------------
+  account-service:
+    build:
+      context: ./account-service
+    ports:
+      - "8081:8081"
+    environment:
+      DB_URL: jdbc:postgresql://account-db:5432/account_db
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      account-db:
+        condition: service_healthy
+
+  # ---------------- PAYMENT SERVICE ----------------
+  payment-service:
+    build:
+      context: ./payment-service
+    ports:
+      - "8082:8082"
+    environment:
+      DB_URL: jdbc:postgresql://payment-db:5432/payment_db
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      ACCOUNT_SERVICE_URL: http://account-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8083
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
+  # ---------------- NOTIFICATION SERVICE ----------------
+  notification-service:
+    build:
+      context: ./notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      DB_URL: jdbc:postgresql://notification-db:5432/notification_db
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+  # ---------------- API GATEWAY ----------------
+  api-gateway:
+    build:
+      context: ./api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ACCOUNT_SERVICE_URL: http://account-service:8081
+      PAYMENT_SERVICE_URL: http://payment-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8083
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      redis:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
+volumes:
+  account-db-data:
+    name: account-db-data
+  payment-db-data:
+    name: payment-db-data
+  notification-db-data:
+    name: notification-db-data

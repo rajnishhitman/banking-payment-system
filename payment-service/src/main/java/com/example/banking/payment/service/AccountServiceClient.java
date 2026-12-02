@@ -1,6 +1,7 @@
 package com.example.banking.payment.service;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -9,9 +10,11 @@ public class AccountServiceClient {
 
     private final RestClient accountClient;
 
-    public AccountServiceClient(RestClient.Builder builder) {
+    public AccountServiceClient(RestClient.Builder builder,
+            @Value("${services.account.base-url:http://localhost:8081}")
+            String accountServiceUrl) {
         this.accountClient = builder
-            .baseUrl("http://localhost:8081")
+            .baseUrl(accountServiceUrl)
             .build();
     }
 
